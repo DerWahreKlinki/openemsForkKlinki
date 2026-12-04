@@ -12,8 +12,13 @@ import io.openems.edge.common.modbusslave.ModbusSlaveNatureTable;
 import io.openems.edge.common.modbusslave.ModbusType;
 import io.openems.edge.controller.api.Controller;
 import io.openems.edge.energy.api.EnergySchedulable;
+import io.openems.edge.ess.controller.api.EssController;
+import io.openems.edge.ess.controller.api.EssController.EmptyOptimizationContext;
+import io.openems.edge.ess.controller.api.EssControllerEnergyScheduleHandler.EmptyScheduleContext;
+import io.openems.edge.ess.controller.api.EssRunControl;
 
-public interface TimeOfUseTariffController extends Controller, EnergySchedulable, OpenemsComponent {
+public interface TimeOfUseTariffController extends Controller, EnergySchedulable, EssRunControl, OpenemsComponent,
+		EssController.WithSetPoint<EmptyOptimizationContext, EmptyScheduleContext> {
 
 	public enum ChannelId implements io.openems.edge.common.channel.ChannelId {
 		/**

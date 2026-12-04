@@ -27,7 +27,6 @@ export enum WidgetFactory {
     "Controller.Asymmetric.PeakShaving",
     "Controller.BraiinsOS.Single",
     "Controller.ChannelThreshold",
-    "Controller.CHP.CostOptimization",
     "Controller.CHP.SoC",
     "Controller.Clever-PV",
     "Controller.Ess.DelayedSellToGrid",
@@ -39,7 +38,6 @@ export enum WidgetFactory {
     "Controller.Ess.RippleControlReceiver",
     "Controller.Ess.Time-Of-Use-Tariff.Discharge",
     "Controller.Ess.Time-Of-Use-Tariff",
-    "Controller.Evcs.Price",
     "Controller.Heat.Heatingelement",
     "Controller.IO.ChannelSingleThreshold",
     "Controller.Io.FixDigitalOutput",
@@ -50,9 +48,10 @@ export enum WidgetFactory {
     "Controller.Symmetric.FixReactivePower",
     "Controller.Symmetric.PeakShaving",
     "Controller.TimeslotPeakshaving",
-    "Controller.ThresholdPeakshaving",
+    "Core.Meta",
     "Core.Sum",
     "Edge2Edge.Websocket.Ess",
+    "Ess.Controller.Single",
     "Ess.Generic.ManagedSymmetric",
     "Evcs.Cluster.PeakShaving",
     "Evcs.Cluster.SelfConsumption",
@@ -81,7 +80,10 @@ export enum WidgetFactory {
     "System.Fenecon.Industrial.Tokai2",
     "System.Fenecon.Industrial.Xl",
     "Weather.OpenMeteo",
-    // Fork (klinki)
+    // Fork (klinki): own Components that upstream does not know. Keep this block at the end.
+    "Controller.CHP.CostOptimization",
+    "Controller.Evcs.Price",
+    "Controller.ThresholdPeakshaving",
     "TimeOfUseTariff.Forecast",
 }
 

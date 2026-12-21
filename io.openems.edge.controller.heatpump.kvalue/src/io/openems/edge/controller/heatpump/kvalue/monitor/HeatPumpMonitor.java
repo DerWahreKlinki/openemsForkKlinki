@@ -9,8 +9,8 @@ import io.openems.edge.common.component.OpenemsComponent;
 
 /**
  * Measured state of the heating system: what the heating control (a Siemens
- * LOGO!) decides and what the heat pump delivers. Read only; used to compare
- * reality with what OpenEMS calculates.
+ * LOGO!) decides and what heat pump and gas boiler deliver. Read only; used to
+ * compare reality with what OpenEMS calculates.
  */
 public interface HeatPumpMonitor extends OpenemsComponent {
 
@@ -86,6 +86,32 @@ public interface HeatPumpMonitor extends OpenemsComponent {
 				.unit(Unit.WATT) //
 				.persistencePriority(PersistencePriority.HIGH) //
 				.text("Electric power consumption as reported by the heat pump")),
+		GAS_BURNER_MODULATION(Doc.of(OpenemsType.INTEGER) //
+				.unit(Unit.PERCENT) //
+				.persistencePriority(PersistencePriority.HIGH) //
+				.text("Modulation of the burner of the gas boiler")),
+		GAS_BOILER_TEMPERATURE(Doc.of(OpenemsType.DOUBLE) //
+				.unit(Unit.DEGREE_CELSIUS) //
+				.persistencePriority(PersistencePriority.HIGH) //
+				.text("Boiler temperature of the gas boiler")),
+		GAS_RETURN_TEMPERATURE(Doc.of(OpenemsType.DOUBLE) //
+				.unit(Unit.DEGREE_CELSIUS) //
+				.persistencePriority(PersistencePriority.HIGH) //
+				.text("Return temperature of the gas boiler")),
+		/**
+		 * Burner modulation x the configured heat output at full modulation.
+		 */
+		GAS_HEAT_OUTPUT(Doc.of(OpenemsType.INTEGER) //
+				.unit(Unit.WATT) //
+				.persistencePriority(PersistencePriority.HIGH) //
+				.text("Heat output of the gas boiler, from its burner modulation")),
+		/**
+		 * Heat pump and gas boiler together: what the house takes, whoever heats.
+		 */
+		TOTAL_HEAT_OUTPUT(Doc.of(OpenemsType.INTEGER) //
+				.unit(Unit.WATT) //
+				.persistencePriority(PersistencePriority.HIGH) //
+				.text("Heat output of heat pump and gas boiler together")),
 		DATA_AGE(Doc.of(OpenemsType.INTEGER) //
 				.unit(Unit.SECONDS) //
 				.text("Age of the values of the heating control at the relaying Modbus server")),

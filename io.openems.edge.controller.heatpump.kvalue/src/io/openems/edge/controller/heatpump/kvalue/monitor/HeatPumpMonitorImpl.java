@@ -46,6 +46,7 @@ public class HeatPumpMonitorImpl extends AbstractOpenemsModbusComponent
 
 	private int startAddress = 400;
 	private int maxAge = 300;
+	private int gasBoilerPower = 22500;
 
 	@Override
 	@Reference(policy = ReferencePolicy.STATIC, policyOption = ReferencePolicyOption.GREEDY, cardinality = ReferenceCardinality.MANDATORY)
@@ -64,12 +65,35 @@ public class HeatPumpMonitorImpl extends AbstractOpenemsModbusComponent
 		Channel<Integer> dataAge = this.channel(HeatPumpMonitor.ChannelId.DATA_AGE);
 		dataAge.onSetNextValue(age -> this.channel(HeatPumpMonitor.ChannelId.DATA_OUTDATED)
 				.setNextValue(age.isDefined() ? age.get() > this.maxAge : null));
+
+		// The gas boiler reports no heat output, only how far its burner is open.
+		Channel<Integer> modulation = this.channel(HeatPumpMonitor.ChannelId.GAS_BURNER_MODULATION);
+		modulation.onSetNextValue(percent -> {
+			this.channel(HeatPumpMonitor.ChannelId.GAS_HEAT_OUTPUT).setNextValue(percent.isDefined() //
+					? (int) Math.round(percent.get() / 100. * this.gasBoilerPower) //
+					: null);
+			this.updateTotalHeatOutput();
+		});
+		Channel<Integer> heatOutput = this.channel(HeatPumpMonitor.ChannelId.HEAT_OUTPUT);
+		heatOutput.onSetNextValue(value -> this.updateTotalHeatOutput());
+	}
+
+	private void updateTotalHeatOutput() {
+		Channel<Integer> heatPump = this.channel(HeatPumpMonitor.ChannelId.HEAT_OUTPUT);
+		Channel<Integer> gas = this.channel(HeatPumpMonitor.ChannelId.GAS_HEAT_OUTPUT);
+		final var heatPumpHeat = heatPump.getNextValue();
+		final var gasHeat = gas.getNextValue();
+		this.channel(HeatPumpMonitor.ChannelId.TOTAL_HEAT_OUTPUT)
+				.setNextValue(heatPumpHeat.isDefined() && gasHeat.isDefined() //
+						? heatPumpHeat.get() + gasHeat.get() //
+						: null);
 	}
 
 	@Activate
 	private void activate(ComponentContext context, Config config) throws OpenemsException {
 		this.startAddress = config.startAddress();
 		this.maxAge = config.maxAge();
+		this.gasBoilerPower = config.gasBoilerPower();
 		super.activate(context, config.id(), config.alias(), config.enabled(), config.modbusUnitId(), this.cm, "Modbus",
 				config.modbus_id());
 	}
@@ -81,7 +105,7 @@ public class HeatPumpMonitorImpl extends AbstractOpenemsModbusComponent
 	}
 
 	/*
-	 * One block of 22 holding registers, see readme. The values change within
+	 * One block of 25 holding registers, see readme. The values change within
 	 * minutes at most, so low priority is enough.
 	 */
 	@Override
@@ -115,7 +139,12 @@ public class HeatPumpMonitorImpl extends AbstractOpenemsModbusComponent
 						m(HeatPumpMonitor.ChannelId.HEATING_DEMAND, new UnsignedWordElement(a + 18), TO_BOOLEAN), //
 						m(HeatPumpMonitor.ChannelId.HEAT_OUTPUT, new UnsignedWordElement(a + 19)), //
 						m(HeatPumpMonitor.ChannelId.ELECTRIC_POWER, new UnsignedWordElement(a + 20)), //
-						m(HeatPumpMonitor.ChannelId.DATA_AGE, new UnsignedWordElement(a + 21))));
+						m(HeatPumpMonitor.ChannelId.DATA_AGE, new UnsignedWordElement(a + 21)), //
+						m(HeatPumpMonitor.ChannelId.GAS_BURNER_MODULATION, new UnsignedWordElement(a + 22)), //
+						m(HeatPumpMonitor.ChannelId.GAS_BOILER_TEMPERATURE, new SignedWordElement(a + 23),
+								DECI_TO_UNIT), //
+						m(HeatPumpMonitor.ChannelId.GAS_RETURN_TEMPERATURE, new SignedWordElement(a + 24),
+								DECI_TO_UNIT)));
 	}
 
 	@Override

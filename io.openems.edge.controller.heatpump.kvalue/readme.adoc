@@ -1,25 +1,108 @@
 = Heat Pump K-Value
 
-Calculates the K-value that decides whether a hybrid heating system should heat with the heat pump or with the gas boiler. The component calculates and publishes only; it switches nothing.
+Calculates the K-value that decides whether a hybrid heating system should heat with the heat pump or with the gas boiler, and forecasts what the heat pump will take. The component calculates and publishes only; it switches nothing.
 
 == Calculation
 
-- COP: a straight line over the outside temperature through two configured points (default: 1.20 at -7 °C and 3.58 at 10 °C), continued beyond both points.
+- COP: a straight line over the outside temperature through two configured points (default: 2.15 at -7 °C and 3.60 at 10 °C), continued beyond both points. The defaults are measured on this installation in 2026: the heat of the heat pump per hour over the electricity of its meter, between -4 °C and 15 °C; below that the line is extended. The PLC calculated with 1.20 and 3.58.
 - Break-even price: gas price x COP. Up to this electricity price the heat pump heats cheaper than the gas boiler.
-- K-value: 100 x gas price x COP / electricity price, plus an optional bonus per percent of battery state of charge. At 100 both heat sources cost the same, above 100 the heat pump is cheaper. The value is limited to 0..999.
+- K-value at the grid price (`GridKValue`): 100 x gas price x COP / grid price. At 100 both heat sources cost the same, above 100 the heat pump is cheaper with electricity from the grid.
+- K-value (`KValue`): the K-value at the grid price plus the bonus of the batteries, see below. From 100 on the heat pump is the heat source to use. The value is limited to 0..999.
 
 Inputs:
 
-- Electricity price: `_sum/GridBuyPrice`, the current price of the Time-of-Use tariff.
+- Grid price: `_sum/GridBuyPrice`, the current price of the Time-of-Use tariff.
 - Outside temperature: the current value of the weather service (`Weather`), plus the configured correction.
-- Battery state of charge: `_sum/EssSoc`; if it is unknown, the bonus is left out.
 
-Without an electricity price or an outside temperature there is no K-value; `NoElectricityPrice` or `NoOutsideTemperature` shows the reason.
+Without a grid price or an outside temperature there is no K-value; `NoElectricityPrice` or `NoOutsideTemperature` shows the reason.
+
+== Bonus of the batteries
+
+A charged battery may feed the heat pump as well, so the K-value rises with the SoC:
+
+ bonus = (usable SoC [%] - storageReserve [%]) x storageFactor, never below zero
+
+With the default of 0.5 and without a reserve a full battery adds 50 points, an empty one nothing. This is a rule of thumb, as the heating control of this installation used it before: nobody knows how much of the battery the house will still need. `storageFactor` 0 switches the bonus off.
+
+`storageReserve` is the SoC that stays for the house, e.g. for the evening and the night: only the SoC above it counts, at and below it the K-value at the grid price decides alone. With a reserve of 40 a battery at 62 % adds 11 points, one at 40 % nothing. The default of 0 keeps no reserve. The forecast applies the same reserve to the SoC the energy optimizer plans.
+
+Usable is the SoC within the window that the charge/discharge limiters leave to normal operation: 0 % at its lower end, 100 % at its upper end. Set `limiter.id` to the "Controller Ess Charge/Discharge Limiter Cluster" that sums up those windows; its `NetSoc` is taken as it is. Without the setting the whole SoC (`_sum/EssSoc`) counts. The limiter is read by channel name (`NetSoc`, `MinEnergy`, `MaxEnergy`), so this bundle also runs where it does not exist; `NoSocWindow` shows a configured limiter that delivers nothing.
+
+Electricity that is really fed into the grid plays no part here; the heating control has a rule of its own for that.
+
+== For comparison: the electricity by its source
+
+Next to the K-value the component publishes a second one that values the electricity of the heat pump by where it comes from (`SourceKValue`, from `ElectricityPrice`). It decides nothing; it is there to be compared with the K-value for some time.
+
+- PV electricity that the rest of the house leaves over at the configured feed-in tariff. That fits where it would be fed into the grid otherwise. Where it would charge a battery instead, it is worth more than that, and this K-value comes out too high.
+- Electricity from a battery at the price of that battery, as an "Ess Energy Price" component (`Ess.EnergyPrice`) calculates it: what charging it has cost, losses included.
+- Electricity from the grid at `_sum/GridBuyPrice`, the current price of the Time-of-Use tariff.
+
+The heat pump is taken as the last consumer of the house:
+
+. It gets the PV power that the rest of the house leaves over (production minus consumption, without the heat pump itself).
+. What it needs beyond that comes from the grid and the batteries in the proportion in which they feed the house at that moment. A source below 100 W does not count. If neither feeds the house because PV covers it, the batteries step in as far as they hold energy, otherwise the grid.
+. Between several batteries the measured discharge power decides while the heat pump runs. While it is off they share by their content, because the battery that feeds the small load of the house need not be the one that would feed the heat pump.
+
+While the heat pump runs (300 W or more at the configured meter), its measured power is valued. While it is off - or without a meter - the same question is asked for the configured typical power: what would it cost to switch it on now?
+
+Settings:
+
+- `energyPrice.ids`: the "Ess Energy Price" components of the batteries. The ESS of each is taken from its configuration (`ess.id`); of a hybrid ESS the DC battery power counts, because its AC power contains the PV. Without this setting battery electricity counts at the grid price. The components are read by channel name (`Price`, `StoredEnergy`), so this bundle also runs where they do not exist.
+- `feedInTariff`: the value of PV electricity the rest of the house leaves over. Use the tariff of the "Ess Energy Price" components, so that PV electricity has the same value whether it is used directly or stored first.
+- `heatPumpPower`: the typical electric power of the heat pump.
+- `meter.id`: the meter of the heat pump.
+
+A battery that has no price (not yet calculated after a start, or a component that does not exist) counts at the grid price; `NoStoragePrice` shows that. The price of an "Ess Energy Price" component is rebuilt from the history on every start and can jump by some cents then; `SourceKValue` follows.
+
+== Forecast
+
+For every quarter-hour up to the end of tomorrow the component calculates what the heat pump is expected to take:
+
+. The K-value of the quarter-hour: at the grid price, from the temperature forecast of the weather service and the day-ahead prices behind `_sum/GridBuyPrice`, plus the bonus of the batteries for the SoC that is expected then.
+. The heat demand of the house, whoever heats (see below).
+. From a K-value of 100 on the heat pump heats: it takes heat demand / COP. Below 100 the gas boiler heats and the heat pump takes nothing.
+
+The forecast ends where the temperature forecast or the prices end; tomorrow is covered once its prices are known.
+
+The expected SoC comes from the schedule of the energy optimizer (`_energy`): the SoC it plans for the start of every quarter-hour, converted to the window of the limiter. The running quarter-hour counts with the measured SoC. Where the plan has no value - it gets coarser further ahead and ends with the prices - the last known SoC stays in force. Without any plan for the next quarter-hour the measured SoC is kept for the whole forecast and `NoSocPlan` is set. The component follows the schedule only while `storageFactor` is above 0; while somebody follows it, the optimizer puts it together a few times per run, which includes a query of today's history.
+
+The plan of the optimizer does not know what this forecast expects as long as the forecast is not reported to it (see below): its SoC then contains the heat pump only as far as the optimizer's own consumption forecast has learned it. The forecast also assumes that the heating control follows this K-value; as long as it uses its own, the heat pump will run at other times as well.
+
+=== Heat demand
+
+- A straight line over the outside temperature gives the heat of a whole day, through two configured points (default: 135 kWh at 0 °C, 58 kWh at 12 °C; never below zero). The defaults are measured on this installation: the heat meter of the heat pump plus the gas meter, on 178 days. Single days differ from the line by about 13 kWh.
+- A daily profile spreads it: the night hours (default 22 to 5 o'clock, the night setback of the heating control) take a configured share of the day (default 10 %), the other hours the rest.
+- A factor follows reality: the heat the house took during the last days (`TotalHeatOutput` of the "Heat Pump Monitor": heat pump and gas boiler together) over the heat the line expects for the same hours at their temperatures. It is read from Timedata on every start and once a day, needs at least 24 hours of data and is limited to 0.5..2. `correctionDays` sets the number of days; 0 uses the line as it is.
+
+=== Today
+
+The component counts what the meter of the heat pump measures today (`ConsumedEnergyToday`) and what the forecast expected for the same time (`PredictedEnergySoFar`). After a start the part of the day before the start is read from Timedata.
+
+=== Energy optimizer
+
+The component can report the forecast to the energy optimizer as consumption it cannot move (`reportToOptimizer`, off by default). Switch it on only if
+
+- the meter of the heat pump has the type `MANAGED_CONSUMPTION_METERED`, so that its consumption is no longer part of the unmanaged consumption the optimizer forecasts itself, and
+- this controller is listed in the Scheduler before the Time-of-Use controller.
+
+Otherwise the optimizer counts the heat pump twice. While it is off the optimizer does not see this component at all. Switching it on or off makes the optimizer plan again at once.
+
+Once it is on, the forecast depends on the SoC the optimizer plans, and that SoC on the forecast. Watch whether the two settle before relying on it.
 
 == Channels
 
 - `KValue`, `HeatPumpFavoured` (K-value is 100 or above)
-- `Cop`, `OutsideTemperature`, `ElectricityPrice`, `BreakEvenPrice`
+- `GridKValue`: the K-value at the grid price, without the bonus
+- `UsableSoc` [%], `StorageBonus` [K-value points]: what the batteries add
+- `Cop`, `OutsideTemperature`, `BreakEvenPrice` (gas price x COP: up to this grid price the heat pump is cheaper without any bonus)
+- For comparison: `SourceKValue`, `ElectricityPrice` (the price of the electricity of the heat pump by its source), `SurplusShare`, `StorageShare`, `GridShare` (where it comes from [%]; the three add up to 100)
+- `HeatDemand` [W]: the expected heat demand of the house right now; `HeatDemandFactor`: measured heat over the line
+- `PredictedPower` [W]: the expected electric power of the heat pump in this quarter-hour
+- `ConsumedEnergyToday`, `PredictedEnergySoFar`, `PredictedEnergyToday`, `PredictedEnergyTomorrow` [Wh]
+- `FavouredFrom`, `FavouredUntil` [epoch seconds]: the next time with an expected K-value of 100 or above
+- `NoForecast`: no weather forecast or no prices
+- `NoSocPlan`: the energy optimizer delivers no planned SoC; `NoSocWindow`: the configured limiter delivers no window
 
 == Modbus
 
@@ -29,11 +112,11 @@ Add the component to the `component.ids` of a Modbus/TCP Api Controller, at the 
 |===
 |Offset |Value |Format
 
-|102 |K-value |int16
+|102 |K-value (at the grid price, plus the bonus of the batteries) |int16
 |103 |Heat pump favoured |uint16, 1 = yes
 |104 |COP |int16, COP x 100
 |105 |Outside temperature |int16, °C x 10
-|106 |Electricity price |int16, Currency/MWh (= 0.1 ct/kWh)
+|106 |Electricity price by its source (for comparison) |int16, Currency/MWh (= 0.1 ct/kWh)
 |107 |Break-even price |int16, Currency/MWh (= 0.1 ct/kWh)
 |===
 
@@ -41,20 +124,22 @@ A value that is not available reads as 32767 (65535 for the flag). A reader shou
 
 == UI widget
 
-The live widget "Heat pump or gas" shows the calculated values. Two optional settings add measured values next to them; neither is used for the calculation:
+The live widget "Heat pump or gas" shows the calculated values: the K-value, how it is made up of the K-value at the grid price and the bonus of the batteries (with the reserve, if one is set), and - for comparison - the price of the electricity of the heat pump by its source with the K-value that follows from it. Two optional settings add measured values next to them:
 
-- `meter.id`: the meter of the heat pump; its power is shown.
-- `monitor.id`: a "Heat Pump Monitor" (see below); the K-value and COP of the heating control, the temperatures, the running heat source and the heat output are shown. With heat output and electric power (of the meter, otherwise the figure of the heat pump itself) the widget also shows a measured COP, as long as the power is at least 300 W.
+- `meter.id`: the meter of the heat pump; its power is shown (and used for the electricity price by source, see above).
+- `monitor.id`: a "Heat Pump Monitor" (see below); the K-value and COP of the heating control, the temperatures, the running heat source and the heat output of heat pump and gas boiler are shown. With heat output and electric power (of the meter, otherwise the figure of the heat pump itself) the widget also shows a measured COP, as long as the power is at least 300 W. Its measured heat is also what corrects the heat demand line.
+
+Below that the widget shows the forecast: the next time the K-value is expected to be 100 or above, the expected power, the expected heat demand next to the measured heat, and the electricity of today - taken so far, expected so far, expected for the whole day - and of tomorrow.
 
 = Heat Pump Monitor
 
-Reads the state of the heating system via Modbus/TCP, to compare what the heating control (a Siemens LOGO! with the program of this installation) and the heat pump really do with what OpenEMS calculates. The component reads only; it writes nothing.
+Reads the state of the heating system via Modbus/TCP, to compare what the heating control (a Siemens LOGO! with the program of this installation), the heat pump and the gas boiler really do with what OpenEMS calculates. The component reads only; it writes nothing.
 
 The values do not come from the devices directly but from a Modbus server that relays them: here the Modbus slave of FHEM (`MyModbusSlave`, unit-ID 5), which already holds the readings of the LOGO! and of the heat pump. That needs no change in the LOGO! and no second connection to it. The price: the values are as old as the readings in FHEM (the LOGO! is polled every two minutes), and they depend on FHEM running. `DataAge` gives the age of the LOGO! readings; beyond the configured maximum age `DataOutdated` is set, the values stay readable.
 
 One request reads the whole block. The bridge would repeat it every cycle; set "Interval between accesses" of the Modbus bridge to about 10000 ms, the source does not change faster.
 
-The block is 22 holding registers, single 16 bit values, from the configured start address (default 400):
+The block is 25 holding registers, single 16 bit values, from the configured start address (default 400):
 
 [cols="1,3,2"]
 |===
@@ -82,8 +167,13 @@ The block is 22 holding registers, single 16 bit values, from the configured sta
 |19 |`HeatOutput` |uint16, W
 |20 |`ElectricPower` |uint16, W
 |21 |`DataAge` |uint16, s (65535 = unknown or more)
+|22 |`GasBurnerModulation` |uint16, %
+|23 |`GasBoilerTemperature` |int16, °C x 10
+|24 |`GasReturnTemperature` |int16, °C x 10
 |===
 
-Which reading stands behind a register is set in FHEM (`obj-h400-reading` ... `obj-h421-setexpr` of `MyModbusSlave`); the source of a value can be changed there without touching OpenEMS. Every address of the block needs a reading in FHEM, otherwise FHEM answers the whole request with an error.
+The gas boiler reports no heat output, only how far its burner is open. `GasHeatOutput` is the burner modulation times the configured heat output at full modulation (`gasBoilerPower`). That output depends on the water temperatures: the boiler of this installation gives 18.9 kW at 80/60 °C and 20.4 kW at 50/30 °C; that is its data sheet. Measured against the gas meter of this installation, full modulation takes about 25 kW of gas; the default of 22.5 kW stands for about 90 % of that. `TotalHeatOutput` adds the heat output of the heat pump: what the house takes, whoever heats.
+
+Which reading stands behind a register is set in FHEM (`obj-h400-reading` ... `obj-h424-unpack` of `MyModbusSlave`); the source of a value can be changed there without touching OpenEMS. Every address of the block needs a reading in FHEM, otherwise FHEM answers the whole request with an error.
 
 https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.heatpump.kvalue[Source Code icon:github[]]

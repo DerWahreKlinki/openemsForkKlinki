@@ -614,6 +614,11 @@ export class EdgeConfig {
         if (component.properties["type"] == "CONSUMPTION_METERED") {
             return true;
         }
+        // Fork (klinki): the meter of a consumer that reports to the energy optimizer (e.g. the heat pump) stays in the
+        // list of consumers
+        if (component.properties["type"] == "MANAGED_CONSUMPTION_METERED") {
+            return true;
+        }
 
         switch (component.factoryId) {
             case "GoodWe.EmergencyPowerMeter":

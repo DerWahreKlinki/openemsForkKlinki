@@ -1060,6 +1060,12 @@ public class SolarEdgeHybridEssImpl extends AbstractSunSpecEss implements SolarE
 			 * ElementToChannelConverters.DIRECT_1_TO_1, // DefaultSunSpecModel.S103.W);
 			 */
 
+			// --- Fork (Klinki): Betriebszustand des Wechselrichters aufzeichnen ---
+			this.mapFirstPointToChannel(//
+					SolarEdgeHybridEss.ChannelId.INVERTER_STATE, //
+					ElementToChannelConverters.DIRECT_1_TO_1, //
+					DefaultSunSpecModel.S103.ST);
+
 			this.mapFirstPointToChannel(//
 					SolarEdgeHybridEss.ChannelId.APPARENT_POWER, //
 					ElementToChannelConverters.DIRECT_1_TO_1, //

@@ -6,8 +6,11 @@ package io.openems.edge.controller.heatpump.kvalue;
  * same; above 100 the heat pump is cheaper.
  *
  * <p>
- * The formulas follow the heating PLC they are meant to replace: the COP is a
- * straight line over the outside temperature, not limited at either end.
+ * The COP is a straight line over the outside temperature, not limited at
+ * either end. The K-value that decides is the one at the grid price plus the
+ * bonus of the batteries, see {@link StorageBonus}; the one at the price of the
+ * electricity by its source, see {@link ElectricityPriceCalculator}, is
+ * published for comparison.
  */
 public final class KValueCalculator {
 
@@ -26,10 +29,8 @@ public final class KValueCalculator {
 	 * @param cop1            COP at the first point
 	 * @param copTemperature2 outside temperature of the second COP point [°C]
 	 * @param cop2            COP at the second point
-	 * @param socBonusFactor  K-points added per percent of battery state of charge
 	 */
-	public record Params(double gasPrice, double copTemperature1, double cop1, double copTemperature2, double cop2,
-			double socBonusFactor) {
+	public record Params(double gasPrice, double copTemperature1, double cop1, double copTemperature2, double cop2) {
 	}
 
 	private KValueCalculator() {
@@ -71,17 +72,15 @@ public final class KValueCalculator {
 	 * @param params the {@link Params}
 	 * @param cop    the COP
 	 * @param price  the electricity price [Currency/MWh]
-	 * @param soc    the battery state of charge [%]; null if unknown
 	 * @return the K-value, limited to {@link #MIN_K_VALUE}..{@link #MAX_K_VALUE}
 	 */
-	public static int kValue(Params params, double cop, double price, Integer soc) {
-		var bonus = soc == null ? 0 : params.socBonusFactor() * soc;
+	public static int kValue(Params params, double cop, double price) {
 		final double k;
 		if (price <= 0) {
 			// electricity for free: any heat pump that produces heat wins
 			k = cop > 0 ? MAX_K_VALUE : MIN_K_VALUE;
 		} else {
-			k = THRESHOLD * breakEvenPrice(params, cop) / price + bonus;
+			k = THRESHOLD * breakEvenPrice(params, cop) / price;
 		}
 		return (int) Math.round(Math.max(MIN_K_VALUE, Math.min(MAX_K_VALUE, k)));
 	}

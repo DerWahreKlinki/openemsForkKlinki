@@ -13,6 +13,7 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 		private int modbusUnitId = 5;
 		private int startAddress = 400;
 		private int maxAge = 300;
+		private int gasBoilerPower = 19800;
 
 		private Builder() {
 		}
@@ -42,6 +43,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 			return this;
 		}
 
+		public Builder setGasBoilerPower(int gasBoilerPower) {
+			this.gasBoilerPower = gasBoilerPower;
+			return this;
+		}
+
 		public MyConfig build() {
 			return new MyConfig(this);
 		}
@@ -66,6 +72,11 @@ public class MyConfig extends AbstractComponentConfig implements Config {
 	@Override
 	public String modbus_id() {
 		return this.builder.modbusId;
+	}
+
+	@Override
+	public int gasBoilerPower() {
+		return this.builder.gasBoilerPower;
 	}
 
 	@Override

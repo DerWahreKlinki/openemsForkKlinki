@@ -6,6 +6,13 @@
       <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.RUNNING_SOURCE' | translate" [value]="runningSource"></oe-flat-widget-line>
     }
     <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.K_VALUE' | translate" [value]="kValue"></oe-flat-widget-line>
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.GRID_K_VALUE' | translate" [value]="gridKValue"></oe-flat-widget-line>
+    @if (storageBonus !== null) {
+      <oe-flat-widget-line [name]="storageBonusName" [value]="storageBonus"></oe-flat-widget-line>
+    }
+    @if (storageReserve !== null) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.STORAGE_RESERVE' | translate" [value]="storageReserve"></oe-flat-widget-line>
+    }
     @if (monitorId) {
       <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.K_VALUE_LOGO' | translate" [value]="logoKValue"></oe-flat-widget-line>
     }
@@ -17,6 +24,9 @@
     }
     @if (monitorId) {
       <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_OUTPUT' | translate" [value]="heatOutput" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      @if (gasHeatOutput !== null) {
+        <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_OUTPUT_GAS' | translate" [value]="gasHeatOutput" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      }
       <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.COP_MEASURED' | translate" [value]="measuredCop"></oe-flat-widget-line>
     }
     <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.COP' | translate" [value]="cop"></oe-flat-widget-line>
@@ -36,8 +46,38 @@
     <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
 
     <!-- prices -->
-    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ELECTRICITY_PRICE' | translate" [value]="price"></oe-flat-widget-line>
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.GRID_PRICE' | translate" [value]="gridPrice"></oe-flat-widget-line>
     <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.BREAK_EVEN_PRICE' | translate" [value]="breakEvenPrice"></oe-flat-widget-line>
+    <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+    <!-- for comparison: the electricity valued by where it comes from -->
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ELECTRICITY_PRICE' | translate" [value]="price"></oe-flat-widget-line>
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.SOURCES' | translate" [value]="sources"></oe-flat-widget-line>
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.SOURCE_K_VALUE' | translate" [value]="sourceKValue"></oe-flat-widget-line>
+
+    @if (hasForecast) {
+      <!-- forecast: what the heat pump is expected to take -->
+      <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.FAVOURED_WINDOW' | translate" [value]="favouredWindow"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.PREDICTED_POWER' | translate" [value]="predictedPower" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+      <!-- heat demand of the house -->
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_DEMAND' | translate" [value]="heatDemand" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      @if (totalHeatOutput !== null) {
+        <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_MEASURED' | translate" [value]="totalHeatOutput" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      }
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_DEMAND_FACTOR' | translate" [value]="heatDemandFactor"></oe-flat-widget-line>
+      <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+      <!-- electricity of the heat pump today and tomorrow -->
+      @if (meterId) {
+        <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ENERGY_TODAY' | translate" [value]="consumedToday"></oe-flat-widget-line>
+      }
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ENERGY_EXPECTED_SO_FAR' | translate" [value]="predictedSoFar"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ENERGY_EXPECTED_TODAY' | translate" [value]="predictedToday"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ENERGY_EXPECTED_TOMORROW' | translate" [value]="predictedTomorrow"></oe-flat-widget-line>
+    }
 
     @if (monitorId && outdated) {
       <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>

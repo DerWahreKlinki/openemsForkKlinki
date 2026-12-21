@@ -128,7 +128,8 @@ public interface SolarEdgeHybridEss extends OpenemsComponent {
 		 */
 		BATT_ACTUAL_CURRENT(Doc.of(OpenemsType.INTEGER) //
 				.unit(Unit.AMPERE) //
-				.persistencePriority(PersistencePriority.LOW)),
+				// Fork (Klinki): MEDIUM, damit der Wert im Influx landet (Diagnose Netzladen)
+				.persistencePriority(PersistencePriority.MEDIUM)),
 
 		/**
 		 * actual battery voltage .
@@ -142,7 +143,8 @@ public interface SolarEdgeHybridEss extends OpenemsComponent {
 		 */
 		BATT_ACTUAL_VOLTAGE(Doc.of(OpenemsType.INTEGER) //
 				.unit(Unit.VOLT) //
-				.persistencePriority(PersistencePriority.LOW)),
+				// Fork (Klinki): MEDIUM, damit der Wert im Influx landet (Diagnose Netzladen)
+				.persistencePriority(PersistencePriority.MEDIUM)),
 
 		/**
 		 * average battery temperature.
@@ -227,7 +229,25 @@ public interface SolarEdgeHybridEss extends OpenemsComponent {
 		 * <li>
 		 * </ul>
 		 */
-		BATT_STATUS(Doc.of(BatteryStatus.values()).accessMode(AccessMode.READ_ONLY)),
+		BATT_STATUS(Doc.of(BatteryStatus.values()).accessMode(AccessMode.READ_ONLY) //
+				// Fork (Klinki): MEDIUM, damit der Wert im Influx landet (Diagnose Netzladen)
+				.persistencePriority(PersistencePriority.MEDIUM)),
+
+		// --- Fork (Klinki) Anfang: Betriebszustand des Wechselrichters aufzeichnen ---
+		/**
+		 * Operating state of the inverter, copy of SunSpec S103.ST, persisted for
+		 * diagnosis: 1 off, 2 sleeping, 3 starting, 4 MPPT, 5 throttled, 6 shutting
+		 * down, 7 fault, 8 standby.
+		 *
+		 * <ul>
+		 * <li>Interface: Ess
+		 * <li>Type: Integer
+		 * </ul>
+		 */
+		INVERTER_STATE(Doc.of(OpenemsType.INTEGER) //
+				.accessMode(AccessMode.READ_ONLY) //
+				.persistencePriority(PersistencePriority.MEDIUM)),
+		// --- Fork (Klinki) Ende ---
 
 		/**
 		 * Battery status internal (vendor specific, not documented by SolarEdge).

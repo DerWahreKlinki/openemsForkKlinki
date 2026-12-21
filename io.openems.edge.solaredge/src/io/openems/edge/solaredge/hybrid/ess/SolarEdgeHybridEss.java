@@ -293,6 +293,54 @@ public interface SolarEdgeHybridEss extends OpenemsComponent {
 				.accessMode(AccessMode.READ_ONLY) //
 				.persistencePriority(PersistencePriority.MEDIUM)),
 
+		/**
+		 * Battery 1 manufacturer (register 0xE100, 32 characters). Read once after
+		 * activation.
+		 *
+		 * <ul>
+		 * <li>Interface: Ess
+		 * <li>Type: String
+		 * </ul>
+		 */
+		BATT_MANUFACTURER(Doc.of(OpenemsType.STRING) //
+				.accessMode(AccessMode.READ_ONLY)),
+
+		/**
+		 * Battery 1 model (register 0xE110, 32 characters). Read once after
+		 * activation.
+		 *
+		 * <ul>
+		 * <li>Interface: Ess
+		 * <li>Type: String
+		 * </ul>
+		 */
+		BATT_MODEL(Doc.of(OpenemsType.STRING) //
+				.accessMode(AccessMode.READ_ONLY)),
+
+		/**
+		 * Battery 1 firmware version (register 0xE120, 32 characters). Read once after
+		 * activation.
+		 *
+		 * <ul>
+		 * <li>Interface: Ess
+		 * <li>Type: String
+		 * </ul>
+		 */
+		BATT_FIRMWARE_VERSION(Doc.of(OpenemsType.STRING) //
+				.accessMode(AccessMode.READ_ONLY)),
+
+		/**
+		 * Battery 1 serial number (register 0xE130, 32 characters). Read once after
+		 * activation.
+		 *
+		 * <ul>
+		 * <li>Interface: Ess
+		 * <li>Type: String
+		 * </ul>
+		 */
+		BATT_SERIAL_NUMBER(Doc.of(OpenemsType.STRING) //
+				.accessMode(AccessMode.READ_ONLY)),
+
 		/*
 		 * Charge/Discharge default Mode / Remote Control Command Mode Storage
 		 * Charge/Discharge default Mode sets the default mode of operation when Remote

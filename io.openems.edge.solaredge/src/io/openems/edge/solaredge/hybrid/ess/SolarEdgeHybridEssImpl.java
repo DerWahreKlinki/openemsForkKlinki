@@ -67,6 +67,11 @@ import io.openems.edge.solaredge.enums.SetPointMode;
 import io.openems.edge.solaredge.charger.SolaredgeDcCharger;
 import io.openems.edge.solaredge.common.AbstractSunSpecEss;
 import io.openems.edge.solaredge.common.AverageCalculator;
+import io.openems.edge.bridge.modbus.api.ModbusUtils;
+import io.openems.edge.bridge.modbus.api.element.StringWordElement;
+import io.openems.edge.bridge.modbus.api.task.Task;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 
 @Designate(ocd = Config.class, factory = true)
@@ -85,6 +90,7 @@ public class SolarEdgeHybridEssImpl extends AbstractSunSpecEss implements SolarE
 
 	private static boolean DEBUG_MODE = false;
 	private static final int READ_FROM_MODBUS_BLOCK = 1;
+	private static final int MAX_BATTERY_INFO_READ_ERRORS = 5;
 	// private final List<SolaredgeDcCharger> chargers = new ArrayList<>();
 	private SolaredgeDcCharger charger;
 
@@ -178,8 +184,53 @@ public class SolarEdgeHybridEssImpl extends AbstractSunSpecEss implements SolarE
 
 		if (DEBUG_MODE == false) {
 			this.addStaticModbusTasks(this.getModbusProtocol());
+			this.readBatteryInfoOnce(this.getModbusProtocol());
 		}
 
+	}
+
+	/**
+	 * Reads the battery 1 info block (manufacturer, model, firmware, serial number;
+	 * registers 0xE100-0xE13F) once over the existing bridge connection. The task
+	 * is removed again after a successful read or after
+	 * {@link #MAX_BATTERY_INFO_READ_ERRORS} failed reads in a row.
+	 *
+	 * @param protocol the {@link ModbusProtocol}
+	 */
+	private void readBatteryInfoOnce(ModbusProtocol protocol) {
+		final var consecutiveReadErrors = new AtomicInteger(0);
+		final var lastReadErrorState = new AtomicReference<Task.ExecuteState>(null);
+
+		ModbusUtils.readElementsOnce(ModbusUtils.FunctionCode.FC3, protocol, (executeState, value) -> {
+			if (value != null) {
+				return false;
+			}
+			if (executeState instanceof Task.ExecuteState.Error) {
+				// count each failed task execution once, not once per element
+				if (lastReadErrorState.getAndSet(executeState) != executeState) {
+					consecutiveReadErrors.incrementAndGet();
+				}
+				return consecutiveReadErrors.get() < MAX_BATTERY_INFO_READ_ERRORS;
+			}
+			return true;
+		}, //
+				new StringWordElement(0xE100, 16), //
+				new StringWordElement(0xE110, 16), //
+				new StringWordElement(0xE120, 16), //
+				new StringWordElement(0xE130, 16)) //
+				.thenAccept(result -> {
+					var values = result.values();
+					if (values.get(3) == null) {
+						this.logWarn(this.log, "Battery 1 info (0xE100-0xE13F) could not be read");
+						return;
+					}
+					setValue(this, SolarEdgeHybridEss.ChannelId.BATT_MANUFACTURER, values.get(0));
+					setValue(this, SolarEdgeHybridEss.ChannelId.BATT_MODEL, values.get(1));
+					setValue(this, SolarEdgeHybridEss.ChannelId.BATT_FIRMWARE_VERSION, values.get(2));
+					setValue(this, SolarEdgeHybridEss.ChannelId.BATT_SERIAL_NUMBER, values.get(3));
+					this.logInfo(this.log, "Battery 1: " + values.get(0) + " " + values.get(1) + ", firmware "
+							+ values.get(2) + ", serial number " + values.get(3));
+				});
 	}
 
 	@Activate

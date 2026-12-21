@@ -85,6 +85,7 @@ export enum WidgetFactory {
     "Controller.Evcs.Price",
     "Controller.ThresholdPeakshaving",
     "TimeOfUseTariff.Forecast",
+    "Controller.HeatPump.KValue",
 }
 
 export type Icon = {

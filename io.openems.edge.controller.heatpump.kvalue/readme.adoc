@@ -1,0 +1,89 @@
+= Heat Pump K-Value
+
+Calculates the K-value that decides whether a hybrid heating system should heat with the heat pump or with the gas boiler. The component calculates and publishes only; it switches nothing.
+
+== Calculation
+
+- COP: a straight line over the outside temperature through two configured points (default: 1.20 at -7 °C and 3.58 at 10 °C), continued beyond both points.
+- Break-even price: gas price x COP. Up to this electricity price the heat pump heats cheaper than the gas boiler.
+- K-value: 100 x gas price x COP / electricity price, plus an optional bonus per percent of battery state of charge. At 100 both heat sources cost the same, above 100 the heat pump is cheaper. The value is limited to 0..999.
+
+Inputs:
+
+- Electricity price: `_sum/GridBuyPrice`, the current price of the Time-of-Use tariff.
+- Outside temperature: the current value of the weather service (`Weather`), plus the configured correction.
+- Battery state of charge: `_sum/EssSoc`; if it is unknown, the bonus is left out.
+
+Without an electricity price or an outside temperature there is no K-value; `NoElectricityPrice` or `NoOutsideTemperature` shows the reason.
+
+== Channels
+
+- `KValue`, `HeatPumpFavoured` (K-value is 100 or above)
+- `Cop`, `OutsideTemperature`, `ElectricityPrice`, `BreakEvenPrice`
+
+== Modbus
+
+Add the component to the `component.ids` of a Modbus/TCP Api Controller, at the end of the list so that the addresses of the other components stay where they are. All values are single 16 bit registers, so that a PLC can read them without converting floats. The offsets count from the first register of the component block:
+
+[cols="1,2,3"]
+|===
+|Offset |Value |Format
+
+|102 |K-value |int16
+|103 |Heat pump favoured |uint16, 1 = yes
+|104 |COP |int16, COP x 100
+|105 |Outside temperature |int16, °C x 10
+|106 |Electricity price |int16, Currency/MWh (= 0.1 ct/kWh)
+|107 |Break-even price |int16, Currency/MWh (= 0.1 ct/kWh)
+|===
+
+A value that is not available reads as 32767 (65535 for the flag). A reader should therefore accept the K-value only within 0..999.
+
+== UI widget
+
+The live widget "Heat pump or gas" shows the calculated values. Two optional settings add measured values next to them; neither is used for the calculation:
+
+- `meter.id`: the meter of the heat pump; its power is shown.
+- `monitor.id`: a "Heat Pump Monitor" (see below); the K-value and COP of the heating control, the temperatures, the running heat source and the heat output are shown. With heat output and electric power (of the meter, otherwise the figure of the heat pump itself) the widget also shows a measured COP, as long as the power is at least 300 W.
+
+= Heat Pump Monitor
+
+Reads the state of the heating system via Modbus/TCP, to compare what the heating control (a Siemens LOGO! with the program of this installation) and the heat pump really do with what OpenEMS calculates. The component reads only; it writes nothing.
+
+The values do not come from the devices directly but from a Modbus server that relays them: here the Modbus slave of FHEM (`MyModbusSlave`, unit-ID 5), which already holds the readings of the LOGO! and of the heat pump. That needs no change in the LOGO! and no second connection to it. The price: the values are as old as the readings in FHEM (the LOGO! is polled every two minutes), and they depend on FHEM running. `DataAge` gives the age of the LOGO! readings; beyond the configured maximum age `DataOutdated` is set, the values stay readable.
+
+One request reads the whole block. The bridge would repeat it every cycle; set "Interval between accesses" of the Modbus bridge to about 10000 ms, the source does not change faster.
+
+The block is 22 holding registers, single 16 bit values, from the configured start address (default 400):
+
+[cols="1,3,2"]
+|===
+|Offset |Channel |Format
+
+|0 |`LogoKValue` |uint16
+|1 |`LogoCop` |uint16, COP x 100
+|2 |`OutsideTemperature` |int16, °C x 10
+|3 |`FlowTemperatureSetpoint` |int16, °C x 10
+|4 |`FlowTemperature` |int16, °C x 10
+|5 |`ReturnTemperature` |int16, °C x 10
+|6 |`StorageTemperatureTop` |int16, °C x 10
+|7 |`StorageTemperatureBottom` |int16, °C x 10
+|8 |`HeatPumpRequestLevel` |uint16, raw value
+|9 |`GasRequestLevel` |uint16, raw value
+|10 |`HeatPumpRequested` |uint16, 1 = yes
+|11 |`GasRequested` |uint16, 1 = yes
+|12 |`SgForce` |uint16, 1 = yes
+|13 |`HeatPumpActive` |uint16, 1 = yes
+|14 |`GasActive` |uint16, 1 = yes
+|15 |`PvSurplusControlActive` |uint16, 1 = yes
+|16 |`HeatPumpOverTemperature` |uint16, 1 = yes
+|17 |`PreferGas` |uint16, 1 = yes
+|18 |`HeatingDemand` |uint16, 1 = yes
+|19 |`HeatOutput` |uint16, W
+|20 |`ElectricPower` |uint16, W
+|21 |`DataAge` |uint16, s (65535 = unknown or more)
+|===
+
+Which reading stands behind a register is set in FHEM (`obj-h400-reading` ... `obj-h421-setexpr` of `MyModbusSlave`); the source of a value can be changed there without touching OpenEMS. Every address of the block needs a reading in FHEM, otherwise FHEM answers the whole request with an error.
+
+https://github.com/OpenEMS/openems/tree/develop/io.openems.edge.controller.heatpump.kvalue[Source Code icon:github[]]

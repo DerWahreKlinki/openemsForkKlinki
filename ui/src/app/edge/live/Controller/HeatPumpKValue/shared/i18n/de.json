@@ -1,0 +1,27 @@
+{
+    "HEATPUMP_KVALUE": {
+        "TITLE": "Wärmepumpe oder Gas",
+        "CHEAPER_SOURCE": "Günstiger heizt gerade",
+        "RUNNING_SOURCE": "Es läuft",
+        "HEAT_PUMP": "Wärmepumpe",
+        "GAS": "Gas",
+        "HEAT_PUMP_AND_GAS": "Wärmepumpe und Gas",
+        "NOTHING": "nichts",
+        "K_VALUE": "K-Wert",
+        "K_VALUE_LOGO": "K-Wert der LOGO",
+        "ACTIVE_POWER": "Leistungsaufnahme",
+        "HEAT_OUTPUT": "Wärmeleistung",
+        "COP_MEASURED": "COP (gemessen)",
+        "COP": "COP (gerechnet)",
+        "COP_LOGO": "COP der LOGO",
+        "OUTSIDE_TEMPERATURE": "Außentemperatur (Wetter)",
+        "OUTSIDE_TEMPERATURE_LOGO": "Außentemperatur (Fühler)",
+        "FLOW_SETPOINT": "Soll-Vorlauf",
+        "FLOW_AND_RETURN": "Vorlauf / Rücklauf",
+        "STORAGE": "Speicher oben / unten",
+        "ELECTRICITY_PRICE": "Strompreis",
+        "BREAK_EVEN_PRICE": "Wärmepumpe günstiger bis",
+        "OUTDATED_NAME": "Werte der LOGO",
+        "OUTDATED_VALUE": "veraltet"
+    }
+}

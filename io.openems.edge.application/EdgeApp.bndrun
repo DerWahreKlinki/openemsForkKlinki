@@ -256,6 +256,7 @@
 	bnd.identity;id='io.openems.edge.controller.chp.costoptimization',\
 	bnd.identity;id='io.openems.edge.meter.emh',\
 	bnd.identity;id='io.openems.edge.controller.pvinverter.reversepowerrelay',\
+	bnd.identity;id='io.openems.edge.controller.heatpump.kvalue',\
 	bnd.identity;id='io.openems.edge.thermometer.esera.onewire',\
 	bnd.identity;id='io.openems.edge.weather.api'
 -runbundles: \
@@ -573,4 +574,5 @@
 	io.openems.edge.controller.chp.costoptimization;version=snapshot,\
 	io.openems.edge.meter.emh;version=snapshot,\
 	io.openems.edge.controller.pvinverter.reversepowerrelay;version=snapshot,\
+	io.openems.edge.controller.heatpump.kvalue;version=snapshot,\
 	io.openems.edge.thermometer.esera.onewire;version=snapshot

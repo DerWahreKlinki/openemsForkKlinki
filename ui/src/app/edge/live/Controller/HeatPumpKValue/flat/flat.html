@@ -1,0 +1,47 @@
+@if (isInitialized) {
+  <oe-flat-widget [title]="'HEATPUMP_KVALUE.TITLE' | translate" [icon]="{ color: 'normal', name: 'flame-outline' }">
+    <!-- decision -->
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.CHEAPER_SOURCE' | translate" [value]="cheaperSource"></oe-flat-widget-line>
+    @if (monitorId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.RUNNING_SOURCE' | translate" [value]="runningSource"></oe-flat-widget-line>
+    }
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.K_VALUE' | translate" [value]="kValue"></oe-flat-widget-line>
+    @if (monitorId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.K_VALUE_LOGO' | translate" [value]="logoKValue"></oe-flat-widget-line>
+    }
+    <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+    <!-- heat pump -->
+    @if (meterId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ACTIVE_POWER' | translate" [value]="activePower" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+    }
+    @if (monitorId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.HEAT_OUTPUT' | translate" [value]="heatOutput" [converter]="Utils.CONVERT_WATT_TO_KILOWATT"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.COP_MEASURED' | translate" [value]="measuredCop"></oe-flat-widget-line>
+    }
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.COP' | translate" [value]="cop"></oe-flat-widget-line>
+    @if (monitorId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.COP_LOGO' | translate" [value]="logoCop"></oe-flat-widget-line>
+    }
+    <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+    <!-- temperatures -->
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.OUTSIDE_TEMPERATURE' | translate" [value]="temperature"></oe-flat-widget-line>
+    @if (monitorId) {
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.OUTSIDE_TEMPERATURE_LOGO' | translate" [value]="logoTemperature"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.FLOW_SETPOINT' | translate" [value]="flowSetpoint"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.FLOW_AND_RETURN' | translate" [value]="flowAndReturn"></oe-flat-widget-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.STORAGE' | translate" [value]="storage"></oe-flat-widget-line>
+    }
+    <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+
+    <!-- prices -->
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.ELECTRICITY_PRICE' | translate" [value]="price"></oe-flat-widget-line>
+    <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.BREAK_EVEN_PRICE' | translate" [value]="breakEvenPrice"></oe-flat-widget-line>
+
+    @if (monitorId && outdated) {
+      <oe-flat-widget-horizontal-line></oe-flat-widget-horizontal-line>
+      <oe-flat-widget-line [name]="'HEATPUMP_KVALUE.OUTDATED_NAME' | translate" [value]="'HEATPUMP_KVALUE.OUTDATED_VALUE' | translate"></oe-flat-widget-line>
+    }
+  </oe-flat-widget>
+}

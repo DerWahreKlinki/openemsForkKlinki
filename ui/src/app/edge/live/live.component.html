@@ -230,6 +230,11 @@
                     <ion-col size="12" *ngSwitchCase="'TimeOfUseTariff.Forecast'" [attr.size-lg]="widgetColumnSize" class="ion-hide-sm-up ion-no-padding">
                       <price-forecast [componentId]="widget.componentId"></price-forecast>
                     </ion-col>
+
+                    <!-- Fork (klinki): heat pump or gas (K-value) -->
+                    <ion-col size="12" *ngSwitchCase="'Controller.HeatPump.KValue'" [attr.size-lg]="widgetColumnSize" class="ion-no-padding">
+                      <heatpump-kvalue [componentId]="widget.componentId"></heatpump-kvalue>
+                    </ion-col>
                   </ng-container>
 
                   @if (advertWidgets?.length > 0) {

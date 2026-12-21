@@ -2,6 +2,8 @@
 
 Copy of the EVCS Controller ("Force-Charge" and "Surplus Energy Charging") that additionally charges from grid in "Surplus Energy Charging" mode, depending on the grid buy price: no grid charging above an upper price limit, full power at or below a lower price limit and a linear ramp in between. The higher of surplus power and price dependent power is applied.
 
+"Force-Charge" holds for one session: once the energy session limit is reached or the car is unplugged, the charge mode goes back to "Surplus Energy Charging" by itself, charging stays switched on. A force charge chosen before plugging in is kept. While the plug state is unknown (the wallbox does not answer, e.g. after a network outage, or right after a restart) the session is neither ended nor restarted.
+
 == Sources of charging power
 
 In "Surplus Energy Charging" mode the car can be charged from three sources, each with its own switch:

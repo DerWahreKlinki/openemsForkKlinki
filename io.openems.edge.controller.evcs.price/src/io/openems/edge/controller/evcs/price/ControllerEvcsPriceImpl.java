@@ -430,8 +430,11 @@ public class ControllerEvcsPriceImpl extends AbstractOpenemsComponent
 		final var evcsStatus = this.evcs.getStatus();
 		final var plug = this.evcsPlug();
 		final var pluggedIn = isPluggedIn(evcsStatus, plug);
-		if (plug == null && (evcsStatus == Status.UNDEFINED || evcsStatus == Status.STARTING)) {
-			// not known yet, e.g. right after a restart
+		if (!isPlugStateKnown(evcsStatus, plug)) {
+			// not known, e.g. right after a restart or while the wallbox does not answer
+			// (2026-12-08: a short network outage looked like unplugging; the session
+			// restarted and its energy limit with it, force charge drew 9.6 kWh): the
+			// session stays as it is
 		} else if (this.lastPluggedIn == null) {
 			this.lastPluggedIn = pluggedIn;
 		} else if (pluggedIn != this.lastPluggedIn) {
@@ -456,7 +459,11 @@ public class ControllerEvcsPriceImpl extends AbstractOpenemsComponent
 						RescheduleMode.DO_NOT_UPDATE_CURRENT_PERIOD);
 			}
 		}
-		this.updateSessionStart(pluggedIn);
+		if (isPlugStateKnown(evcsStatus, plug)) {
+			final var sessionStart = this.config.sessionStartEnergy();
+			this.updateSessionStart(pluggedIn);
+			this.updateForceChargeEnd(pluggedIn, evcsStatus, sessionStart);
+		}
 
 		if (this.evcs.isReadOnly()) {
 			this.setEvcsIsReadOnlyChannel(true);
@@ -2110,6 +2117,35 @@ public class ControllerEvcsPriceImpl extends AbstractOpenemsComponent
 	}
 
 	/**
+	 * Force charge holds for one session: once the session limit is reached or the
+	 * car is unplugged, the charge mode goes back to surplus charging (with price
+	 * charging as configured). Charging stays switched on. A force charge chosen
+	 * before plugging in is kept, as there is no session yet. Without this a force
+	 * charge left over from the day before charged at full power from the grid as
+	 * soon as the session restarted (2026-12-08: 9.6 kWh at 62 ct).
+	 *
+	 * @param pluggedIn    true if a car is plugged in
+	 * @param evcsStatus   the EVCS {@link Status}
+	 * @param sessionStart the session start in [Wh] before this cycle; below 0 = no
+	 *                     session
+	 */
+	private void updateForceChargeEnd(boolean pluggedIn, Status evcsStatus, int sessionStart) {
+		if (this.config.chargeMode() != ChargeMode.FORCE_CHARGE || this.isTargetMode() || sessionStart < 0) {
+			return;
+		}
+		if (!pluggedIn) {
+			this.logInfo(this.log, "Car unplugged: force charge ends, back to surplus charging");
+			this.configUpdateOnce("chargeMode", ChargeMode.EXCESS_POWER.name());
+			return;
+		}
+		final var limit = this.config.energySessionLimit();
+		if (limit > 0 && (evcsStatus == Status.ENERGY_LIMIT_REACHED || this.sessionChargedWh() >= limit)) {
+			this.logInfo(this.log, "Session limit of " + limit + " Wh reached: force charge ends, back to surplus charging");
+			this.configUpdateOnce("chargeMode", ChargeMode.EXCESS_POWER.name());
+		}
+	}
+
+	/**
 	 * Energy charged since the car was plugged in.
 	 *
 	 * @return the energy in [Wh]
@@ -2278,6 +2314,26 @@ public class ControllerEvcsPriceImpl extends AbstractOpenemsComponent
 			return plug;
 		}
 		return null;
+	}
+
+	/**
+	 * The plug state is known: from the plug state of the EVCS if it has one,
+	 * otherwise from a status that says something about the car. Undefined,
+	 * starting and error do not: the Keba UDP driver clears all values while the
+	 * wallbox does not answer.
+	 *
+	 * @param status the EVCS {@link Status}; null if unknown
+	 * @param plug   the plug state of the EVCS; null if unknown
+	 * @return true if it is known whether a car is plugged in
+	 */
+	protected static boolean isPlugStateKnown(Status status, Integer plug) {
+		if (plug != null) {
+			return true;
+		}
+		return status != null && switch (status) {
+		case UNDEFINED, STARTING, ERROR -> false;
+		case READY_FOR_CHARGING, CHARGING, CHARGING_REJECTED, ENERGY_LIMIT_REACHED, NOT_READY_FOR_CHARGING -> true;
+		};
 	}
 
 	/**

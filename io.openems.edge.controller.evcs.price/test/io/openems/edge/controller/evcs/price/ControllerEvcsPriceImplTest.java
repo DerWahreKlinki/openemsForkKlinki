@@ -2496,11 +2496,76 @@ public class ControllerEvcsPriceImplTest {
 						.input("evcs0", ACTIVE_CONSUMPTION_ENERGY, 4045000L) //
 						.output(SESSION_ENERGY, 4000) //
 						.output("evcs0", SET_ENERGY_LIMIT, 2000)) //
+				.next(new TestCase("the wallbox does not answer: its values are cleared, the session stays") //
+						.input("evcs0", STATUS, Status.UNDEFINED) //
+						.input("evcs0", ENERGY_SESSION, null) //
+						.input("evcs0", ACTIVE_CONSUMPTION_ENERGY, null) //
+						.output(SESSION_ENERGY, 4000)) //
+				.next(new TestCase("the wallbox answers again: the session goes on, the limit is kept") //
+						.input("evcs0", STATUS, Status.ENERGY_LIMIT_REACHED) //
+						.input("evcs0", ENERGY_SESSION, 2000) //
+						.input("evcs0", ACTIVE_CONSUMPTION_ENERGY, 4046000L) //
+						.output(SESSION_ENERGY, 5000) //
+						.output("evcs0", SET_ENERGY_LIMIT, 2000)) //
 				.next(new TestCase("unplugged: no session") //
 						.input("evcs0", STATUS, Status.NOT_READY_FOR_CHARGING) //
 						.output(SESSION_ENERGY, null)) //
 				.deactivate();
 		assertEquals(-1, (int) (Integer) cm.getConfiguration("ctrlEvcs0").getProperties().get("sessionStartEnergy"));
+	}
+
+	@Test
+	public void forceChargeEndsWithTheSessionTest() throws Exception {
+		// Force charge holds for one session: it goes back to surplus charging once the
+		// session limit is reached or the car is unplugged
+		assertEquals("FORCE_CHARGE", forceChargeAfterOneCycle(4041000, Status.CHARGING, 4043000L), //
+				"below the limit: force charge goes on");
+		assertEquals("EXCESS_POWER", forceChargeAfterOneCycle(4041000, Status.CHARGING, 4046000L), //
+				"the limit is reached by the counter");
+		assertEquals("EXCESS_POWER", forceChargeAfterOneCycle(4041000, Status.ENERGY_LIMIT_REACHED, 4045990L), //
+				"the wallbox reports the limit");
+		assertEquals("EXCESS_POWER", forceChargeAfterOneCycle(4041000, Status.NOT_READY_FOR_CHARGING, 4043000L), //
+				"the car is unplugged");
+		assertEquals("FORCE_CHARGE", forceChargeAfterOneCycle(-1, Status.NOT_READY_FOR_CHARGING, 4043000L), //
+				"chosen before plugging in: no session yet, force charge stays");
+		assertEquals("FORCE_CHARGE", forceChargeAfterOneCycle(4041000, Status.UNDEFINED, null), //
+				"the wallbox does not answer: nothing changes");
+	}
+
+	/**
+	 * Runs one cycle in force charge with a session limit of 5 kWh.
+	 *
+	 * @param sessionStart the stored session start in [Wh]
+	 * @param status       the EVCS status
+	 * @param counter      the total counter of the wallbox in [Wh]
+	 * @return the charge mode in the configuration after the cycle
+	 * @throws Exception on error
+	 */
+	private static String forceChargeAfterOneCycle(int sessionStart, Status status, Long counter) throws Exception {
+		final var cm = new DummyConfigurationAdmin();
+		new ControllerTest(new ControllerEvcsPriceImpl()) //
+				.addReference("cm", cm) //
+				.addReference("sum", new DummySum()) //
+				.addReference("evcs", DummyManagedEvcs.ofDisabled("evcs0")) //
+				.activate(MyConfig.create() //
+						.setId("ctrlEvcs0") //
+						.setEvcsId("evcs0") //
+						.setEnableCharging(true) //
+						.setChargeMode(FORCE_CHARGE) //
+						.setForceChargeMinPower(4140) //
+						.setDefaultChargeMinPower(0) //
+						.setPriority(CAR) //
+						.setEnergySessionLimit(5000) //
+						.setSessionStartEnergy(sessionStart) //
+						.build()) //
+				.next(new TestCase() //
+						.input("evcs0", STATUS, status) //
+						.input("evcs0", ENERGY_SESSION, counter == null ? null : 20000) //
+						.input("evcs0", ACTIVE_CONSUMPTION_ENERGY, counter) //
+						.input("evcs0", MAXIMUM_HARDWARE_POWER, 11040) //
+						.input("evcs0", MINIMUM_HARDWARE_POWER, 4140)) //
+				.deactivate();
+		return String.valueOf(cm.getConfiguration("ctrlEvcs0").getProperties().get("chargeMode"));
 	}
 
 	@Test
@@ -3349,5 +3414,21 @@ public class ControllerEvcsPriceImplTest {
 		// cable only on the wallbox
 		assertFalse(ControllerEvcsPriceImpl.isPluggedIn(Status.NOT_READY_FOR_CHARGING, 3));
 		assertFalse(ControllerEvcsPriceImpl.isPluggedIn(Status.READY_FOR_CHARGING, 0));
+	}
+
+	@Test
+	public void isPlugStateKnownTest() {
+		// a plug state always says it
+		assertTrue(ControllerEvcsPriceImpl.isPlugStateKnown(Status.UNDEFINED, 0));
+		assertTrue(ControllerEvcsPriceImpl.isPlugStateKnown(Status.ERROR, 7));
+		// without plug state: only a status that says something about the car
+		assertTrue(ControllerEvcsPriceImpl.isPlugStateKnown(Status.NOT_READY_FOR_CHARGING, null));
+		assertTrue(ControllerEvcsPriceImpl.isPlugStateKnown(Status.ENERGY_LIMIT_REACHED, null));
+		// the wallbox does not answer (the Keba UDP driver clears all values), starts
+		// or reports an error
+		assertFalse(ControllerEvcsPriceImpl.isPlugStateKnown(Status.UNDEFINED, null));
+		assertFalse(ControllerEvcsPriceImpl.isPlugStateKnown(Status.STARTING, null));
+		assertFalse(ControllerEvcsPriceImpl.isPlugStateKnown(Status.ERROR, null));
+		assertFalse(ControllerEvcsPriceImpl.isPlugStateKnown(null, null));
 	}
 }

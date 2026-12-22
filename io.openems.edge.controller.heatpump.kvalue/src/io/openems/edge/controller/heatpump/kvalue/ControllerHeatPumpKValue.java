@@ -139,6 +139,8 @@ public interface ControllerHeatPumpKValue extends OpenemsComponent {
 				.text("The energy optimizer delivers no planned SoC; the forecast keeps the current SoC for all quarter-hours")),
 		NO_SOC_WINDOW(Doc.of(Level.INFO) //
 				.text("The configured limiter delivers no SoC window; the whole SoC of the batteries counts as usable")),
+		STORAGE_DISCHARGE_BLOCKED(Doc.of(Level.INFO) //
+				.text("The batteries may not discharge right now; the battery bonus is 0")),
 		NO_FORECAST(Doc.of(Level.INFO) //
 				.text("No weather forecast or no prices; there is no forecast for the heat pump")),
 		NO_OUTSIDE_TEMPERATURE(Doc.of(Level.INFO) //
@@ -477,6 +479,16 @@ public interface ControllerHeatPumpKValue extends OpenemsComponent {
 	 */
 	public default void _setNoSocWindow(boolean value) {
 		this.channel(ChannelId.NO_SOC_WINDOW).setNextValue(value);
+	}
+
+	/**
+	 * Internal method to set the 'nextValue' on
+	 * {@link ChannelId#STORAGE_DISCHARGE_BLOCKED} Channel.
+	 *
+	 * @param value the next value
+	 */
+	public default void _setStorageDischargeBlocked(boolean value) {
+		this.channel(ChannelId.STORAGE_DISCHARGE_BLOCKED).setNextValue(value);
 	}
 
 	/**

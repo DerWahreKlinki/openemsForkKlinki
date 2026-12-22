@@ -20,6 +20,8 @@ public class DummyLimiterCluster extends AbstractDummyOpenemsComponent<DummyLimi
 				.unit(Unit.WATT_HOURS)), //
 		NET_SOC(Doc.of(OpenemsType.INTEGER) //
 				.unit(Unit.PERCENT)), //
+		DISCHARGE_POWER_ALLOWED(Doc.of(OpenemsType.INTEGER) //
+				.unit(Unit.WATT)), //
 		;
 
 		private final Doc doc;

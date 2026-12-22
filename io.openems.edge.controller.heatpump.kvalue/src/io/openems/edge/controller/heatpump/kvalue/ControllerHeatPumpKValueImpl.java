@@ -59,6 +59,8 @@ import io.openems.edge.energy.api.EnergySchedulable;
 import io.openems.edge.energy.api.handler.EnergyScheduleHandler;
 import io.openems.edge.energy.api.handler.RescheduleMode;
 import io.openems.edge.ess.api.HybridEss;
+import io.openems.edge.ess.api.ManagedSymmetricEss;
+import io.openems.edge.ess.api.MetaEss;
 import io.openems.edge.ess.api.SymmetricEss;
 import io.openems.edge.timedata.api.Timedata;
 import io.openems.edge.timeofusetariff.api.TariffManager;
@@ -90,6 +92,7 @@ public class ControllerHeatPumpKValueImpl extends AbstractOpenemsComponent
 	private static final String MIN_ENERGY_CHANNEL = "MinEnergy";
 	private static final String MAX_ENERGY_CHANNEL = "MaxEnergy";
 	private static final String NET_SOC_CHANNEL = "NetSoc";
+	private static final String DISCHARGE_POWER_ALLOWED_CHANNEL = "DischargePowerAllowed";
 
 	/** How long the ESS of a battery price component is remembered. */
 	private static final Duration ESS_ID_MAX_AGE = Duration.ofMinutes(5);
@@ -289,7 +292,12 @@ public class ControllerHeatPumpKValueImpl extends AbstractOpenemsComponent
 		// a charged battery may feed the heat pump as well
 		final var window = this.getSocWindow();
 		final var usableSoc = this.getUsableSoc(window);
-		final var bonus = StorageBonus.points(usableSoc, this.config.storageReserve(), this.config.storageFactor());
+		// batteries that may not discharge right now (calibration, minimum reached)
+		// do not feed the heat pump: then only the grid price counts
+		final var mayDischarge = this.mayDischarge();
+		final var bonus = mayDischarge //
+				? StorageBonus.points(usableSoc, this.config.storageReserve(), this.config.storageFactor()) //
+				: 0;
 		final var kValue = gridKValue == null //
 				? null //
 				: Integer.valueOf(StorageBonus.apply(gridKValue, bonus));
@@ -316,7 +324,9 @@ public class ControllerHeatPumpKValueImpl extends AbstractOpenemsComponent
 		this.countEnergyOfToday(now, zone, meterPower);
 		this.startHistory(now, zone);
 		this.applyHistory(now);
-		this.updateForecast(now, zone, window, usableSoc);
+		// the running quarter-hour starts without the batteries as long as they may not
+		// discharge
+		this.updateForecast(now, zone, window, mayDischarge || usableSoc == null ? usableSoc : Double.valueOf(0));
 		this.publishForecast(now, zone, temperature);
 		// without a planned SoC for the next quarter-hour the current SoC stays in force
 		this._setNoSocPlan(usableSoc != null && this.config.storageFactor() > 0
@@ -362,6 +372,43 @@ public class ControllerHeatPumpKValueImpl extends AbstractOpenemsComponent
 			}
 		}
 		return window.usable(this.sum.getEssSoc().get());
+	}
+
+	/**
+	 * Gets whether the batteries may discharge right now. With a limiter its
+	 * allowed discharge power counts (a single limiter and a cluster limiter both
+	 * provide it), without one the sum of the allowed discharge power of all
+	 * batteries.
+	 *
+	 * @return false if discharging is blocked; true if allowed or unknown
+	 */
+	private boolean mayDischarge() {
+		final var limiterId = trim(this.config.limiter_id());
+		final var allowed = limiterId.isEmpty() //
+				? this.getAllowedDischargePowerOfAllBatteries() //
+				: this.readChannel(limiterId, DISCHARGE_POWER_ALLOWED_CHANNEL);
+		this._setStorageDischargeBlocked(allowed != null && allowed <= 0);
+		return allowed == null || allowed > 0;
+	}
+
+	/**
+	 * Gets the sum of the allowed discharge power of all batteries; a cluster does
+	 * not count twice.
+	 *
+	 * @return the sum [W]; null if no battery reports it
+	 */
+	private Double getAllowedDischargePowerOfAllBatteries() {
+		Double sum = null;
+		for (var ess : this.componentManager.getEnabledComponentsOfType(ManagedSymmetricEss.class)) {
+			if (ess instanceof MetaEss) {
+				continue;
+			}
+			final var allowed = ess.getAllowedDischargePower().get();
+			if (allowed != null) {
+				sum = (sum == null ? 0 : sum) + allowed;
+			}
+		}
+		return sum;
 	}
 
 	/**

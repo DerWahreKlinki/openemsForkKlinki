@@ -26,6 +26,8 @@ With the default of 0.5 and without a reserve a full battery adds 50 points, an 
 
 `storageReserve` is the SoC that stays for the house, e.g. for the evening and the night: only the SoC above it counts, at and below it the K-value at the grid price decides alone. With a reserve of 40 a battery at 62 % adds 11 points, one at 40 % nothing. The default of 0 keeps no reserve. The forecast applies the same reserve to the SoC the energy optimizer plans.
 
+While the batteries may not discharge at all - e.g. one is being calibrated and the other is at its minimum - the bonus is 0 and the channel `StorageDischargeBlocked` is set. With a limiter (single or cluster) its channel `DischargePowerAllowed` decides, without one the sum of `AllowedDischargePower` of all batteries (a cluster ESS does not count twice). The battery value alone shows only what the battery itself allows, not the limits of the limiters, so a limiter should be configured where there is one. The forecast starts the running quarter-hour without the batteries then; later quarter-hours keep the planned SoC, as a calibration cannot be foreseen.
+
 Usable is the SoC within the window that the charge/discharge limiters leave to normal operation: 0 % at its lower end, 100 % at its upper end. Set `limiter.id` to the "Controller Ess Charge/Discharge Limiter Cluster" that sums up those windows; its `NetSoc` is taken as it is. Without the setting the whole SoC (`_sum/EssSoc`) counts. The limiter is read by channel name (`NetSoc`, `MinEnergy`, `MaxEnergy`), so this bundle also runs where it does not exist; `NoSocWindow` shows a configured limiter that delivers nothing.
 
 Electricity that is really fed into the grid plays no part here; the heating control has a rule of its own for that.

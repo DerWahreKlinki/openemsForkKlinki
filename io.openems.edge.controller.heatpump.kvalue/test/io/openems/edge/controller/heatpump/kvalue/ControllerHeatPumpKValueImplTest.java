@@ -20,6 +20,8 @@ import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValu
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.OUTSIDE_TEMPERATURE;
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.SOURCE_K_VALUE;
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.STORAGE_BONUS;
+import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.STORAGE_DISCHARGE_BLOCKED;
+import static io.openems.edge.ess.api.ManagedSymmetricEss.ChannelId.ALLOWED_DISCHARGE_POWER;
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.STORAGE_SHARE;
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.SURPLUS_SHARE;
 import static io.openems.edge.controller.heatpump.kvalue.ControllerHeatPumpKValue.ChannelId.USABLE_SOC;
@@ -524,6 +526,66 @@ public class ControllerHeatPumpKValueImplTest {
 						.output(USABLE_SOC, 62) //
 						.output(STORAGE_BONUS, 31) //
 						.output(NO_SOC_WINDOW, true)) //
+				.deactivate();
+	}
+
+	@Test
+	void batteriesThatMayNotDischargeAddNothing() throws Exception {
+		final var sut = new ControllerHeatPumpKValueImpl();
+		house(sut, MyConfig.create()) //
+				.next(houseCase("no limiter: both batteries allow discharging") //
+						.input(ESS_SOC, 62) //
+						.input(ESS_SMALL, ALLOWED_DISCHARGE_POWER, 5000) //
+						.input(ESS_LARGE, ALLOWED_DISCHARGE_POWER, 0) //
+						.output(STORAGE_BONUS, 31) //
+						.output(K_VALUE, 112) //
+						.output(STORAGE_DISCHARGE_BLOCKED, false)) //
+				.next(houseCase("no limiter: no battery may discharge") //
+						.input(ESS_SOC, 62) //
+						.input(ESS_SMALL, ALLOWED_DISCHARGE_POWER, 0) //
+						.input(ESS_LARGE, ALLOWED_DISCHARGE_POWER, 0) //
+						.output(USABLE_SOC, 62) //
+						.output(STORAGE_BONUS, 0) //
+						.output(K_VALUE, 81) //
+						.output(HEAT_PUMP_FAVOURED, false) //
+						.output(STORAGE_DISCHARGE_BLOCKED, true)) //
+				.deactivate();
+	}
+
+	@Test
+	void theLimiterSaysWhetherTheBatteriesMayDischarge() throws Exception {
+		final var sut = new ControllerHeatPumpKValueImpl();
+		final var limiter = new DummyLimiterCluster(LIMITER);
+		final var meter = new DummyHeatPumpMeter(METER);
+		new ControllerTest(sut) //
+				.addReference("componentManager", new DummyComponentManager().addComponent(limiter).addComponent(meter)) //
+				.addReference("sum", new DummySum()) //
+				.addReference("weather", weather(5)) //
+				.addComponent(limiter).addComponent(meter) //
+				.activate(MyConfig.create() //
+						.setId("ctrlHeatPumpKValue0") //
+						.setLimiterId(LIMITER) //
+						.build()) //
+				.next(gridCase("the limiter allows discharging") //
+						.input(ESS_SOC, 85) //
+						.input(ESS_CAPACITY, 47443) //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.MIN_ENERGY, 9489) //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.MAX_ENERGY, 47443) //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.NET_SOC, 81) //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.DISCHARGE_POWER_ALLOWED, 10000) //
+						.output(STORAGE_BONUS, 41) //
+						.output(K_VALUE, 122) //
+						.output(STORAGE_DISCHARGE_BLOCKED, false)) //
+				.next(gridCase("calibration: the limiter allows no discharging") //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.DISCHARGE_POWER_ALLOWED, 0) //
+						.output(USABLE_SOC, 81) //
+						.output(STORAGE_BONUS, 0) //
+						.output(K_VALUE, 81) //
+						.output(STORAGE_DISCHARGE_BLOCKED, true)) //
+				.next(gridCase("the limiter tells nothing: the SoC counts") //
+						.input(LIMITER, DummyLimiterCluster.ChannelId.DISCHARGE_POWER_ALLOWED, null) //
+						.output(STORAGE_BONUS, 41) //
+						.output(STORAGE_DISCHARGE_BLOCKED, false)) //
 				.deactivate();
 	}
 
